@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Companion Robot G12 - Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 24px; color: #38bdf8; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: #1e293b; border-radius: 10px; padding: 16px; border: 1px solid #334155; }
+    .label { font-size: 13px; color: #94a3b8; }
+    .value { font-size: 26px; font-weight: bold; margin-top: 6px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    button {
+      border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: bold;
+      cursor: pointer; color: #fff; transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.85; }
+    .btn-calm { background: #2563eb; }
+    .btn-happy { background: #16a34a; }
+    .btn-presence { background: #0891b2; }
+    .btn-alert { background: #dc2626; }
+    .btn-idle { background: #475569; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: right; padding: 10px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .b-EMERGENCY, .b-ALERT { background: #991b1b; color: #fecaca; }
+    .b-CALM { background: #1e40af; color: #bfdbfe; }
+    .b-HAPPY { background: #166534; color: #bbf7d0; }
+    .b-VOICE { background: #854d0e; color: #fef08a; }
+    .b-DEFAULT { background: #334155; color: #e2e8f0; }
+    .status-bar { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Companion Robot (Group 12) — אתר ניהול ומעקב</h1>
+    <div class="status-bar" id="connStatus">מתחבר למסד הנתונים...</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">מצב רובוט נוכחי</div>
+        <div class="value" id="robotState">—</div>
+      </div>
+      <div class="card">
+        <div class="label">דופק ממוצע (BPM)</div>
+        <div class="value" id="robotBpm">—</div>
+      </div>
+      <div class="card">
+        <div class="label">פקודה אחרונה שנשלחה</div>
+        <div class="value" id="lastCmd" style="font-size:18px;">—</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 18px;">
+      <div class="label">שליטה מרחוק (קלט מהאתר לבקר)</div>
+      <div class="controls">
+        <button class="btn-calm" onclick="sendCommand('CALM')">הפעל שגרת הרגעה</button>
+        <button class="btn-happy" onclick="sendCommand('HAPPY')">הפעל שגרת עידוד</button>
+        <button class="btn-presence" onclick="sendCommand('PRESENCE')">דמה זיהוי נוכחות</button>
+        <button class="btn-alert" onclick="sendCommand('ALERT')">שלח התראת חירום</button>
+        <button class="btn-idle" onclick="sendCommand('IDLE')">החזר למצב המתנה</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="label">יומן אירועים ואינטראקציות (פלט בזמן אמת מהבקר)</div>
+        <button class="btn-idle" style="padding:6px 10px; font-size:12px;" onclick="clearLogs()">נקה לוגים</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>סוג אירוע</th>
+            <th>פירוט</th>
+            <th>זמן ריצה (שניות)</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody">
+          <tr><td colspan="4">טוען נתונים...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://companion-robot-g12-default-rtdb.europe-west1.firebasedatabase.app";
+
+    async function sendCommand(type) {
+      const cmdId = Math.floor(Date.now() % 2000000000) || 1;
+      const payload = { id: cmdId, type: type };
+      try {
+        const res = await fetch(`${DB_URL}/command.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        document.getElementById("lastCmd").textContent = `${type} (#${cmdId})`;
+      } catch (err) {
+        alert("שגיאה בשליחת פקודה: " + err.message);
+      }
+    }
+
+    async function clearLogs() {
+      if (!confirm("למחוק את כל היסטוריית הלוגים ממסד הנתונים?")) return;
+      await fetch(`${DB_URL}/logs.json`, { method: "DELETE" });
+      refreshData();
+    }
+
+    function badgeClass(ev) {
+      if (!ev) return "b-DEFAULT";
+      if (ev.includes("EMERGENCY") || ev.includes("ALERT")) return "b-EMERGENCY";
+      if (ev.includes("CALM")) return "b-CALM";
+      if (ev.includes("HAPPY") || ev.includes("ENCOURAG") || ev.includes("PRESENCE")) return "b-HAPPY";
+      if (ev.includes("VOICE")) return "b-VOICE";
+      return "b-DEFAULT";
+    }
+
+    async function refreshData() {
+      try {
+        const [statusRes, logsRes] = await Promise.all([
+          fetch(`${DB_URL}/status.json`),
+          fetch(`${DB_URL}/logs.json`)
+        ]);
+        const status = await statusRes.json();
+        const logs = await logsRes.json();
+
+        document.getElementById("connStatus").textContent =
+          "מחובר למסד הנתונים • עדכון אחרון: " + new Date().toLocaleTimeString("he-IL");
+
+        if (status) {
+          document.getElementById("robotState").textContent = status.state || "—";
+          document.getElementById("robotBpm").textContent = status.bpm ?? 0;
+        }
+
+        const tbody = document.getElementById("logsBody");
+        if (!logs) {
+          tbody.innerHTML = '<tr><td colspan="4">אין אירועים מתועדים עדיין.</td></tr>';
+          return;
+        }
+
+        const entries = Object.values(logs).reverse().slice(0, 25);
+        tbody.innerHTML = entries.map((item, idx) => `
+          <tr>
+            <td>${entries.length - idx}</td>
+            <td><span class="badge ${badgeClass(item.event)}">${item.event || "LOG"}</span></td>
+            <td>${item.detail || ""}</td>
+            <td>${item.uptime_ms ? (item.uptime_ms / 1000).toFixed(1) : "—"}</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        document.getElementById("connStatus").textContent = "שגיאת חיבור: " + err.message;
+      }
+    }
+
+    refreshData();
+    setInterval(refreshData, 2000);
+  </script>
+</body>
+</html>
