@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Companion Robot G12 - Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8;
+      --accent: #38bdf8; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    h1 { margin: 0; font-size: 22px; color: var(--accent); }
+    h2 { font-size: 17px; margin: 0 0 10px; color: var(--accent); }
+    .status-bar { font-size: 13px; color: var(--muted); margin: 8px 0 14px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #64748b; margin-left: 5px; vertical-align: middle; }
+    .dot.on { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .dot.off { background: var(--bad); }
+    select, input { background: #0b1222; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; font-size: 14px; }
+    input[type=number] { width: 110px; }
+    input[type=text] { width: 100%; }
+
+    nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    nav.tabs button { background: transparent; color: var(--muted); border-radius: 8px 8px 0 0; padding: 10px 14px; position: relative; }
+    nav.tabs button.active { background: var(--card); color: var(--accent); border: 1px solid var(--border); border-bottom-color: var(--card); margin-bottom: -1px; }
+    .tab-badge { background: var(--bad); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 6px; margin-right: 5px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--card); border-radius: 10px; padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
+    .grid .card, .grid2 .card { margin-bottom: 0; }
+    .label { font-size: 13px; color: var(--muted); }
+    .value { font-size: 26px; font-weight: bold; margin-top: 6px; }
+    .small { font-size: 12px; color: var(--muted); }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .spacer { flex: 1; }
+
+    button { border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff; transition: opacity .15s; font-family: inherit; }
+    button:hover { opacity: .85; }
+    button:disabled { opacity: .4; cursor: default; }
+    .btn-calm { background: #2563eb; } .btn-happy { background: var(--ok); } .btn-presence { background: #0891b2; }
+    .btn-alert { background: var(--bad); } .btn-idle { background: #475569; } .btn-warn { background: var(--warn); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .red-button { background: radial-gradient(circle at 40% 35%, #f87171, #b91c1c); width: 120px; height: 120px; border-radius: 50%; font-size: 18px; box-shadow: 0 0 0 6px #7f1d1d; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: normal; }
+    .table-wrap { max-height: 420px; overflow-y: auto; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; white-space: nowrap; }
+    .b-EMERGENCY { background: #991b1b; color: #fecaca; } .b-WARN { background: #78350f; color: #fde68a; }
+    .b-CALM { background: #1e40af; color: #bfdbfe; } .b-HAPPY { background: #166534; color: #bbf7d0; }
+    .b-VOICE { background: #854d0e; color: #fef08a; } .b-ERROR { background: #7c2d12; color: #fed7aa; }
+    .b-DEFAULT { background: #334155; color: #e2e8f0; }
+
+    .stress { padding: 4px 10px; border-radius: 6px; font-size: 14px; font-weight: bold; display: inline-block; margin-top: 8px; }
+    .s-none { background: #334155; } .s-calm { background: #166534; } .s-elevated { background: #92400e; } .s-extreme { background: #991b1b; }
+    .alert-item { border: 1px solid var(--border); border-right: 5px solid var(--bad); border-radius: 8px; padding: 12px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; }
+    .alert-item.warn { border-right-color: var(--warn); }
+    .alert-item.acked { opacity: .55; border-right-color: #475569; }
+    .form-grid { display: grid; grid-template-columns: 220px 1fr; gap: 10px 16px; align-items: center; }
+    .kv { display: grid; grid-template-columns: 170px 1fr; gap: 6px 12px; font-size: 14px; }
+    .kv div:nth-child(odd) { color: var(--muted); }
+    code { background: #0b1222; padding: 2px 6px; border-radius: 4px; direction: ltr; display: inline-block; }
+    .notice { background: #172554; border: 1px solid #1e40af; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+    .toast { position: fixed; bottom: 20px; left: 20px; background: #991b1b; color: #fff; padding: 14px 18px; border-radius: 10px; font-weight: bold; display: none; z-index: 10; box-shadow: 0 4px 20px #0008; }
+    canvas { max-height: 300px; }
+    @media (max-width: 600px) { .form-grid, .kv { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Companion Robot (Group 12) — אתר ניהול ומעקב</h1>
+    <div class="row">
+      <span class="label">תצוגה עבור:</span>
+      <select id="roleSelect" onchange="setRole(this.value)">
+        <option value="user">משתמש</option>
+        <option value="caregiver">מטפל / בן משפחה</option>
+        <option value="admin">מנהל מערכת</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <span><span class="dot" id="robotDot"></span><span id="robotOnline">מצב רובוט לא ידוע</span></span>
+    <span id="connStatus">מתחבר למסד הנתונים...</span>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="live" class="active" onclick="showTab('live')">מצב חי</button>
+    <button data-tab="history" onclick="showTab('history')">היסטוריה ומגמות</button>
+    <button data-tab="alerts" onclick="showTab('alerts')">התראות <span class="tab-badge" id="alertBadge" style="display:none">0</span></button>
+    <button data-tab="setup" data-role="admin" onclick="showTab('setup')">הגדרות</button>
+    <button data-tab="diag" data-role="admin" onclick="showTab('diag')">אבחון ולוגים</button>
+  </nav>
+
+  <section class="page active" id="page-live">
+    <div class="grid">
+      <div class="card">
+        <div class="label">מצב רובוט נוכחי</div>
+        <div class="value" id="robotState">—</div>
+        <div class="small" id="robotStateTime"></div>
+      </div>
+      <div class="card">
+        <div class="label">דופק ממוצע (BPM)</div>
+        <div class="value" id="robotBpm">—</div>
+        <div class="stress s-none" id="stressLevel">אין מדידה</div>
+      </div>
+      <div class="card">
+        <div class="label">אינטראקציות היום</div>
+        <div class="value" id="todayInteractions">—</div>
+        <div class="small" id="todaySummary"></div>
+      </div>
+      <div class="card">
+        <div class="label">פקודה אחרונה שנשלחה</div>
+        <div class="value" id="lastCmd" style="font-size:18px;">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>שליטה מרחוק</h2>
+      <div class="controls row">
+        <button class="btn-calm" onclick="sendCommand('CALM')">הפעל תרגיל נשימה / הרגעה</button>
+        <button class="btn-happy" onclick="sendCommand('HAPPY')">הפעל שגרת עידוד</button>
+        <button class="btn-presence" onclick="sendCommand('PRESENCE')">דמה זיהוי נוכחות</button>
+        <button class="btn-idle" onclick="sendCommand('IDLE')">החזר למצב המתנה</button>
+        <span class="spacer"></span>
+        <button class="btn-alert" onclick="if(confirm('לשלוח התראת חירום למטפל?')) sendCommand('ALERT')">שלח התראת חירום</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2 style="margin:0">אירועים אחרונים</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>זמן</th><th>סוג אירוע</th><th>פירוט</th><th>BPM</th></tr></thead>
+          <tbody id="liveLogsBody"><tr><td colspan="4">טוען נתונים...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-history">
+    <div class="card row">
+      <span class="label">טווח זמן:</span>
+      <select id="rangeSelect" onchange="renderHistory()">
+        <option value="1">24 שעות אחרונות</option>
+        <option value="7" selected>7 ימים אחרונים</option>
+        <option value="30">30 ימים אחרונים</option>
+        <option value="0">הכל</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="btn-idle btn-sm" onclick="exportCsv()">ייצוא CSV (לשיתוף עם מטפל)</button>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="label">דופק ממוצע</div><div class="value" id="hAvg">—</div></div>
+      <div class="card"><div class="label">דופק מינימלי / מקסימלי</div><div class="value" id="hMinMax">—</div></div>
+      <div class="card"><div class="label">אירועי סטרס</div><div class="value" id="hStress">—</div><div class="small">דופק מוגבר שזוהה ע"י הרובוט</div></div>
+      <div class="card"><div class="label">תרגילי הרגעה</div><div class="value" id="hSessions">—</div></div>
+      <div class="card"><div class="label">אירועי חירום</div><div class="value" id="hEmerg">—</div></div>
+      <div class="card"><div class="label">שיחות עם הרובוט</div><div class="value" id="hVoice">—</div></div>
+    </div>
+
+    <div class="card">
+      <h2>דופק לאורך זמן</h2>
+      <canvas id="bpmChart"></canvas>
+      <div class="small" id="bpmChartNote"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>אירועים לפי יום</h2>
+        <canvas id="dailyChart"></canvas>
+      </div>
+      <div class="card">
+        <h2>התפלגות רמות סטרס</h2>
+        <canvas id="stressPie"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>תרגילי הרגעה ותוצאותיהם</h2>
+      <div class="small">"דופק אחרי" = ממוצע הדגימות 1–5 דקות אחרי תחילת התרגיל.</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>זמן</th><th>מקור</th><th>דופק בהתחלה</th><th>דופק אחרי</th><th>שינוי</th></tr></thead>
+          <tbody id="sessionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-alerts">
+    <div class="grid2">
+      <div class="card row" style="justify-content:center; gap:24px;">
+        <button class="red-button" onclick="if(confirm('לשלוח התראת חירום?')) sendCommand('ALERT')">חירום</button>
+        <div>
+          <div style="font-weight:bold; margin-bottom:6px;">כפתור אדום</div>
+          <div class="small">שולח התראה למטפל (טלגרם) והרובוט עובר למצב חירום.<br/>אפשר גם בלחיצה ארוכה (2 שניות) על הכפתור ברובוט.</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>התראות בדפדפן</h2>
+        <div class="small" style="margin-bottom:8px;">קבלת הודעה קופצת כשיש אירוע חירום חדש (הדף צריך להיות פתוח).</div>
+        <div class="row">
+          <button class="btn-calm btn-sm" id="notifBtn" onclick="enableNotifications()">הפעל התראות</button>
+          <label class="small"><input type="checkbox" id="soundToggle" checked /> השמע צליל</label>
+          <label class="small"><input type="checkbox" id="showWarnings" checked onchange="renderAlerts()" /> הצג גם דופק מוגבר</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">יומן התראות</h2>
+        <span class="spacer"></span>
+        <button class="btn-idle btn-sm" onclick="ackAll()">סמן הכל כטופל</button>
+      </div>
+      <div id="alertsList" style="margin-top:12px;"></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-setup">
+    <div class="card">
+      <h2>חיבור הרובוט לרשת Wi-Fi</h2>
+      <ol style="line-height:1.8; margin:0; padding-right:20px;">
+        <li>הדליקו את הרובוט. אם הוא לא מצליח להתחבר לרשת שמורה, הוא פותח רשת בשם <code>CompanionRobot-G12</code> למשך 2 דקות.</li>
+        <li>התחברו לרשת הזו מהטלפון/מחשב — דף הגדרה ייפתח אוטומטית (אם לא: גלשו ל-<code>192.168.4.1</code>).</li>
+        <li>בחרו את רשת הבית, הקלידו סיסמה ושמרו. הרובוט יתחבר ויופיע כ"מחובר" בראש הדף.</li>
+      </ol>
+      <div class="kv" style="margin-top:14px;">
+        <div>רשת נוכחית</div><div id="setupSsid">—</div>
+        <div>עוצמת קליטה</div><div id="setupRssi">—</div>
+        <div>כתובת IP</div><div id="setupIp">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>הגדרות רובוט וכיול חיישן דופק</h2>
+      <div class="notice">ההגדרות נשמרות במסד הנתונים והרובוט טוען אותן מיד (וגם בכל הפעלה) — בלי לשנות קוד.</div>
+      <div class="form-grid">
+        <label for="cfgCalm">סף דופק להפעלת הרגעה (BPM)</label>
+        <div><input type="number" id="cfgCalm" min="60" max="200" /> <span class="small">ברירת מחדל 95</span></div>
+        <label for="cfgEmerg">סף דופק חירום — התראה למטפל (BPM)</label>
+        <div><input type="number" id="cfgEmerg" min="80" max="220" /> <span class="small">ברירת מחדל 130</span></div>
+        <label for="cfgHrEmerg">הפעל התראת חירום אוטומטית מדופק קיצוני (טלגרם)</label>
+        <div><input type="checkbox" id="cfgHrEmerg" /> <span class="small">כבוי כברירת מחדל — כשהוא כבוי, דופק גבוה מפעיל רק תרגיל הרגעה</span></div>
+        <label for="cfgCooldown">זמן המתנה בין הפעלות (שניות)</label>
+        <div><input type="number" id="cfgCooldown" min="5" max="3600" /> <span class="small">ברירת מחדל 30</span></div>
+        <label for="cfgIr">סף זיהוי אצבע (IR)</label>
+        <div><input type="number" id="cfgIr" min="1000" max="250000" step="1000" /> <span class="small">ברירת מחדל 50000 — ראו ערך IR חי בעמוד האבחון</span></div>
+        <label for="cfgDiag">מצב אבחון (עדכון חיישנים כל 3 שניות)</label>
+        <div><input type="checkbox" id="cfgDiag" /></div>
+      </div>
+      <div class="row" style="margin-top:16px;">
+        <button class="btn-happy" onclick="saveConfig()">שמור ושלח לרובוט</button>
+        <button class="btn-idle" onclick="loadConfig(true)">טען מחדש</button>
+        <span class="small" id="cfgMsg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>חיבור לענן</h2>
+      <div class="form-grid">
+        <label for="dbUrl">כתובת Firebase Realtime Database</label>
+        <div class="row"><input type="text" id="dbUrl" dir="ltr" /><button class="btn-calm btn-sm" onclick="saveDbUrl()">שמור</button></div>
+      </div>
+      <div class="notice" style="margin-top:12px;">
+        מפתחות API (Gemini, בוט טלגרם) נשמרים בקובץ <code>SECRETS.h</code> על הבקר ולא באתר — כדי שלא ייחשפו לכל מי שפותח את הדף.
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-diag">
+    <div class="card row">
+      <button class="btn-calm btn-sm" onclick="sendCommand('DIAG_SNAPSHOT')">רענן נתוני חיישנים</button>
+      <button class="btn-idle btn-sm" onclick="sendCommand('TEST_TONE')">בדיקת רמקול</button>
+      <button class="btn-idle btn-sm" onclick="sendCommand('TEST_MOTION')">בדיקת מנועים</button>
+      <button class="btn-warn btn-sm" onclick="toggleDiagMode()" id="diagModeBtn">הפעל מצב אבחון</button>
+      <span class="spacer"></span>
+      <span class="small">פקודות מתבצעות רק כשאין אצבע על חיישן הדופק.</span>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>נתוני חיישנים גולמיים</h2>
+        <div class="kv" id="diagKv"><div>אין נתונים עדיין</div><div></div></div>
+      </div>
+      <div class="card">
+        <h2>מערכת</h2>
+        <div class="kv" id="sysKv"><div>אין נתונים עדיין</div><div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ערך IR חי (לכיול חיישן הדופק)</h2>
+      <canvas id="irChart"></canvas>
+      <div class="small">הקו המקווקו הוא סף זיהוי האצבע הנוכחי. ערך מעל הסף = אצבע על החיישן.</div>
+    </div>
+
+    <div class="card">
+      <h2>שגיאות</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>זמן</th><th>סוג</th><th>פירוט</th><th>uptime (s)</th></tr></thead>
+          <tbody id="errorsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">לוג גולמי מלא</h2>
+        <span class="spacer"></span>
+        <input type="text" id="logFilter" placeholder="סינון..." style="width:180px" oninput="renderDiag()" />
+        <button class="btn-idle btn-sm" onclick="clearPath('logs','כל היסטוריית האירועים')">נקה לוגים</button>
+        <button class="btn-idle btn-sm" onclick="clearPath('bpm_history','כל היסטוריית הדופק')">נקה היסטוריית דופק</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>מפתח</th><th>זמן</th><th>אירוע</th><th>פירוט</th><th>BPM</th><th>uptime (s)</th></tr></thead>
+          <tbody id="rawLogsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const DEFAULT_DB_URL = "https://companion-robot-g12-default-rtdb.europe-west1.firebasedatabase.app";
+  let DB_URL = localStorage.getItem("dbUrl") || DEFAULT_DB_URL;
+
+  const DEFAULT_CFG = {
+    calm_trigger_bpm: 95,
+    emergency_bpm: 130,
+    hr_emergency_enabled: false,
+    cooldown_s: 30,
+    ir_threshold: 50000,
+    diag_mode: false,
+  };
+  const RELAX_EVENTS = ["CALM_ROUTINE", "HR_CALM_TRIGGER", "REMOTE_CALM"];
+  const EMERGENCY_EVENTS = ["EMERGENCY", "HR_EMERGENCY"];
+  const WARN_EVENTS = ["HR_CALM_TRIGGER"];
+  const EVENT_NAMES = {
+    SYSTEM_BOOT: "הפעלת מערכת", VOICE_REPLY: "שיחה קולית", VOICE_ERROR: "שגיאת שיחה",
+    CALM_ROUTINE: "תרגיל הרגעה", REMOTE_CALM: "הרגעה מהאתר", HR_CALM_TRIGGER: "דופק מוגבר → הרגעה",
+    HR_EMERGENCY: "דופק קיצוני → חירום", EMERGENCY: "כפתור חירום", ENCOURAGEMENT: "עידוד", REMOTE_HAPPY: "עידוד מהאתר",
+    PRESENCE_MOCK: "זיהוי נוכחות", PRESENCE_RADAR: "זיהוי נוכחות (רדאר)", IDLE: "המתנה", REMOTE_IDLE: "המתנה (מהאתר)",
+    CONFIG_RELOADED: "הגדרות עודכנו", SENSOR_ERROR: "שגיאת חיישן", DIAG_TEST: "בדיקת אבחון"
+  };
+  const STATE_NAMES = {
+    IDLE: "המתנה", LISTENING: "מקשיב", THINKING: "חושב", CALM: "הרגעה", HAPPY: "שמח", ALERT: "חירום", MEASURING: "מודד דופק"
+  };
+
+  let state = {
+    status: null, diagnostics: null, config: { ...DEFAULT_CFG },
+    logs: [],
+    bpm: [],
+    irSamples: [],
+    seenAlertKeys: null,
+  };
+  let role = localStorage.getItem("role") || "user";
+  let currentTab = "live";
+  const charts = {};
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtTime = (ts) => ts ? new Date(ts).toLocaleString("he-IL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+  const fmtDay = (ts) => new Date(ts).toLocaleDateString("he-IL", { day: "2-digit", month: "2-digit" });
+  const evName = (e) => EVENT_NAMES[e] || e || "LOG";
+  const isError = (e) => /ERROR|FAIL/i.test(e || "");
+
+  async function db(path, opts = {}) {
+    const res = await fetch(`${DB_URL}/${path}`, opts);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+  const dbWrite = (path, method, body) =>
+    db(`${path}.json`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  function badgeClass(ev) {
+    if (!ev) return "b-DEFAULT";
+    if (EMERGENCY_EVENTS.includes(ev) || ev.includes("ALERT")) return "b-EMERGENCY";
+    if (isError(ev)) return "b-ERROR";
+    if (WARN_EVENTS.includes(ev)) return "b-WARN";
+    if (ev.includes("CALM")) return "b-CALM";
+    if (ev.includes("HAPPY") || ev.includes("ENCOURAG") || ev.includes("PRESENCE")) return "b-HAPPY";
+    if (ev.includes("VOICE")) return "b-VOICE";
+    return "b-DEFAULT";
+  }
+
+  function stressOf(bpm) {
+    const c = state.config;
+    if (!bpm) return { cls: "s-none", text: "אין מדידה", key: "none" };
+    if (bpm >= c.emergency_bpm) return { cls: "s-extreme", text: "סטרס קיצוני", key: "extreme" };
+    if (bpm >= c.calm_trigger_bpm) return { cls: "s-elevated", text: "סטרס מוגבר", key: "elevated" };
+    return { cls: "s-calm", text: "רגוע", key: "calm" };
+  }
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.style.display = "block";
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = "none"), 6000);
+  }
+
+  function setRole(r) {
+    role = r; localStorage.setItem("role", r);
+    $("roleSelect").value = r;
+    document.querySelectorAll("nav.tabs button[data-role]").forEach((b) => {
+      b.style.display = b.dataset.role === role ? "" : "none";
+    });
+    if (document.querySelector(`nav.tabs button[data-tab="${currentTab}"]`).style.display === "none") showTab("live");
+  }
+
+  function showTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === `page-${tab}`));
+    if (tab === "history") { loadBpmHistory().then(renderHistory); }
+    if (tab === "setup") loadConfig(true);
+    renderAll();
+  }
+
+  async function sendCommand(type) {
+    const cmdId = Math.floor(Date.now() % 2000000000) || 1;
+    try {
+      await dbWrite("command", "PUT", { id: cmdId, type });
+      $("lastCmd").textContent = `${type} (#${cmdId})`;
+      toastOk(`הפקודה ${type} נשלחה לרובוט`);
+    } catch (err) {
+      alert("שגיאה בשליחת פקודה: " + err.message);
+    }
+  }
+  function toastOk(msg) { const t = $("toast"); t.style.background = "#166534"; toast(msg); setTimeout(() => (t.style.background = ""), 6000); }
+
+  async function refreshLive() {
+    try {
+      const [status, diagnostics, logsObj] = await Promise.all([
+        db("status.json"),
+        db("diagnostics.json"),
+        db('logs.json?orderBy="$key"&limitToLast=500'),
+      ]);
+      state.status = status;
+      state.diagnostics = diagnostics;
+      state.logs = Object.entries(logsObj || {})
+        .map(([key, v]) => ({ key, ...v }))
+        .sort((a, b) => (a.key < b.key ? -1 : 1));
+
+      if (diagnostics && diagnostics.ts && (!state.irSamples.length || state.irSamples.at(-1).ts !== diagnostics.ts)) {
+        state.irSamples.push({ ts: diagnostics.ts, ir: diagnostics.ir });
+        if (state.irSamples.length > 120) state.irSamples.shift();
+      }
+
+      $("connStatus").textContent = "מחובר למסד הנתונים • עדכון אחרון: " + new Date().toLocaleTimeString("he-IL");
+      checkNewAlerts();
+      renderAll();
+    } catch (err) {
+      $("connStatus").textContent = "שגיאת חיבור: " + err.message;
+    }
+  }
+
+  async function loadBpmHistory() {
+    try {
+      const obj = await db('bpm_history.json?orderBy="$key"&limitToLast=5000');
+      state.bpm = Object.entries(obj || {}).map(([key, v]) => ({ key, ...v })).filter((s) => s.ts && s.bpm > 0);
+    } catch (err) { console.warn("bpm_history", err); }
+  }
+
+  async function loadConfig(fillForm) {
+    try {
+      const cfg = await db("config.json");
+      state.config = { ...DEFAULT_CFG, ...(cfg || {}) };
+    } catch (err) { console.warn("config", err); }
+    if (fillForm) {
+      $("cfgCalm").value = state.config.calm_trigger_bpm;
+      $("cfgEmerg").value = state.config.emergency_bpm;
+      $("cfgHrEmerg").checked = !!state.config.hr_emergency_enabled;
+      $("cfgCooldown").value = state.config.cooldown_s;
+      $("cfgIr").value = state.config.ir_threshold;
+      $("cfgDiag").checked = !!state.config.diag_mode;
+      $("dbUrl").value = DB_URL;
+    }
+    updateDiagModeBtn();
+  }
+
+  async function saveConfig() {
+    const cfg = {
+      calm_trigger_bpm: parseInt($("cfgCalm").value, 10),
+      emergency_bpm: parseInt($("cfgEmerg").value, 10),
+      hr_emergency_enabled: $("cfgHrEmerg").checked,
+      cooldown_s: parseInt($("cfgCooldown").value, 10),
+      ir_threshold: parseInt($("cfgIr").value, 10),
+      diag_mode: $("cfgDiag").checked,
+    };
+    if (Object.values(cfg).some((v) => typeof v === "number" && isNaN(v))) return alert("נא למלא את כל השדות");
+    if (cfg.emergency_bpm <= cfg.calm_trigger_bpm) return alert("סף החירום חייב להיות גבוה מסף ההרגעה");
+    try {
+      await dbWrite("config", "PUT", { ...cfg, updated_at: { ".sv": "timestamp" } });
+      state.config = { ...state.config, ...cfg };
+      await sendCommand("RELOAD_CONFIG");
+      $("cfgMsg").textContent = "נשמר ✓ — הרובוט יטען את ההגדרות תוך כמה שניות";
+      updateDiagModeBtn();
+    } catch (err) { $("cfgMsg").textContent = "שגיאה בשמירה: " + err.message; }
+  }
+
+  async function toggleDiagMode() {
+    const next = !state.config.diag_mode;
+    try {
+      await dbWrite("config", "PATCH", { diag_mode: next });
+      state.config.diag_mode = next;
+      updateDiagModeBtn();
+      await sendCommand("RELOAD_CONFIG");
+    } catch (err) { alert(err.message); }
+  }
+  function updateDiagModeBtn() {
+    $("diagModeBtn").textContent = state.config.diag_mode ? "כבה מצב אבחון" : "הפעל מצב אבחון";
+  }
+
+  function saveDbUrl() {
+    const url = $("dbUrl").value.trim().replace(/\/+$/, "");
+    if (!/^https:\/\//.test(url)) return alert("כתובת לא תקינה");
+    DB_URL = url; localStorage.setItem("dbUrl", url);
+    toastOk("כתובת מסד הנתונים נשמרה");
+    refreshLive(); loadConfig(true);
+  }
+
+  async function clearPath(path, label) {
+    if (!confirm(`למחוק את ${label} ממסד הנתונים? לא ניתן לשחזר.`)) return;
+    await db(`${path}.json`, { method: "DELETE" });
+    if (path === "bpm_history") state.bpm = [];
+    refreshLive();
+  }
+
+  const alertEvents = () => state.logs.filter((l) =>
+    EMERGENCY_EVENTS.includes(l.event) || ($("showWarnings").checked && WARN_EVENTS.includes(l.event)));
+
+  function checkNewAlerts() {
+    const emerg = state.logs.filter((l) => EMERGENCY_EVENTS.includes(l.event));
+    const keys = new Set(emerg.map((l) => l.key));
+    if (state.seenAlertKeys) {
+      const fresh = emerg.filter((l) => !state.seenAlertKeys.has(l.key) && !l.ack);
+      fresh.forEach((l) => {
+        const msg = `${evName(l.event)}: ${l.detail || ""}`;
+        toast("🚨 " + msg);
+        if ($("soundToggle").checked) beep();
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("Companion Robot — התראת חירום", { body: msg });
+        }
+      });
+    }
+    state.seenAlertKeys = keys;
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35, 0.7].forEach((t) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.25, ctx.currentTime + t);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
+      });
+    } catch (e) {}
+  }
+
+  async function enableNotifications() {
+    if (!("Notification" in window)) return alert("הדפדפן לא תומך בהתראות");
+    const p = await Notification.requestPermission();
+    $("notifBtn").textContent = p === "granted" ? "התראות פעילות ✓" : "התראות חסומות";
+  }
+
+  async function ackAlert(key) {
+    const by = { user: "משתמש", caregiver: "מטפל", admin: "מנהל" }[role];
+    await dbWrite(`logs/${key}`, "PATCH", { ack: true, ack_by: by, ack_ts: { ".sv": "timestamp" } });
+    refreshLive();
+  }
+  async function ackAll() {
+    const pending = alertEvents().filter((l) => !l.ack);
+    if (!pending.length) return;
+    await Promise.all(pending.map((l) => dbWrite(`logs/${l.key}`, "PATCH", { ack: true, ack_ts: { ".sv": "timestamp" } })));
+    refreshLive();
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderLive();
+    renderAlerts();
+    if (currentTab === "diag") renderDiag();
+    if (currentTab === "setup") renderSetup();
+  }
+
+  function renderHeader() {
+    const d = state.diagnostics;
+    const lastSeen = Math.max(d?.ts || 0, state.status?.ts || 0);
+    const age = lastSeen ? (Date.now() - lastSeen) / 1000 : Infinity;
+    const online = age < 60;
+    $("robotDot").className = "dot " + (lastSeen ? (online ? "on" : "off") : "");
+    $("robotOnline").textContent = !lastSeen ? "מצב רובוט לא ידוע (אין נתוני זמן)"
+      : online ? "הרובוט מחובר" : `הרובוט לא מחובר (נראה לאחרונה ${fmtTime(lastSeen)})`;
+
+    const unacked = state.logs.filter((l) => EMERGENCY_EVENTS.includes(l.event) && !l.ack).length;
+    $("alertBadge").style.display = unacked ? "" : "none";
+    $("alertBadge").textContent = unacked;
+  }
+
+  function renderLive() {
+    const s = state.status;
+    if (s) {
+      $("robotState").textContent = STATE_NAMES[s.state] || s.state || "—";
+      $("robotBpm").textContent = s.bpm || "—";
+      $("robotStateTime").textContent = s.ts ? "עודכן: " + fmtTime(s.ts) : "";
+      const st = stressOf(s.bpm);
+      $("stressLevel").className = "stress " + st.cls;
+      $("stressLevel").textContent = st.text;
+    }
+    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+    const today = state.logs.filter((l) => l.ts && l.ts >= startOfDay.getTime());
+    $("todayInteractions").textContent = today.filter((l) => l.event !== "SYSTEM_BOOT").length;
+    $("todaySummary").textContent =
+      `${today.filter((l) => l.event === "VOICE_REPLY").length} שיחות • ${today.filter((l) => RELAX_EVENTS.includes(l.event)).length} תרגילי הרגעה`;
+
+    const recent = state.logs.slice(-25).reverse();
+    $("liveLogsBody").innerHTML = recent.length ? recent.map((l) => `
+      <tr>
+        <td class="small">${l.ts ? fmtTime(l.ts) : (l.uptime_ms ? `+${(l.uptime_ms / 1000).toFixed(0)}s` : "—")}</td>
+        <td><span class="badge ${badgeClass(l.event)}">${esc(evName(l.event))}</span></td>
+        <td>${esc(l.detail)}</td>
+        <td>${l.bpm > 0 ? l.bpm : ""}</td>
+      </tr>`).join("") : '<tr><td colspan="4">אין אירועים מתועדים עדיין.</td></tr>';
+  }
+
+  function inRange(ts) {
+    const days = parseInt($("rangeSelect").value, 10);
+    return !days || (ts && ts >= Date.now() - days * 86400000);
+  }
+
+  function relaxSessions(logs) {
+    return logs.filter((l) => RELAX_EVENTS.includes(l.event) && l.ts).map((l) => {
+      const after = state.bpm.filter((b) => b.ts >= l.ts + 60000 && b.ts <= l.ts + 300000);
+      const afterAvg = after.length ? Math.round(after.reduce((a, b) => a + b.bpm, 0) / after.length) : null;
+      return { ...l, startBpm: l.bpm > 0 ? l.bpm : null, afterBpm: afterAvg };
+    });
+  }
+
+  function makeChart(id, config) {
+    if (typeof Chart === "undefined") return;
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart($(id), config);
+  }
+
+  function renderHistory() {
+    if (typeof Chart !== "undefined") {
+      Chart.defaults.color = "#94a3b8"; Chart.defaults.borderColor = "#334155";
+    }
+    const bpm = state.bpm.filter((b) => inRange(b.ts));
+    const logs = state.logs.filter((l) => l.ts && inRange(l.ts));
+    const vals = bpm.map((b) => b.bpm);
+
+    $("hAvg").textContent = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : "—";
+    $("hMinMax").textContent = vals.length ? `${Math.min(...vals)} / ${Math.max(...vals)}` : "—";
+    $("hStress").textContent = logs.filter((l) => l.event === "HR_CALM_TRIGGER" || l.event === "HR_EMERGENCY").length;
+    $("hSessions").textContent = logs.filter((l) => RELAX_EVENTS.includes(l.event)).length;
+    $("hEmerg").textContent = logs.filter((l) => EMERGENCY_EVENTS.includes(l.event)).length;
+    $("hVoice").textContent = logs.filter((l) => l.event === "VOICE_REPLY").length;
+
+    const c = state.config;
+    const xs = bpm.map((b) => b.ts);
+    const line = (v) => xs.length ? [{ x: xs[0], y: v }, { x: xs.at(-1), y: v }] : [];
+    makeChart("bpmChart", {
+      type: "line",
+      data: { datasets: [
+        { label: "BPM", data: bpm.map((b) => ({ x: b.ts, y: b.bpm })), borderColor: "#38bdf8", backgroundColor: "#38bdf833", pointRadius: 1.5, tension: 0.25, fill: true },
+        { label: "סף הרגעה", data: line(c.calm_trigger_bpm), borderColor: "#d97706", borderDash: [6, 4], pointRadius: 0 },
+        { label: "סף חירום", data: line(c.emergency_bpm), borderColor: "#dc2626", borderDash: [6, 4], pointRadius: 0 },
+      ]},
+      options: {
+        animation: false, parsing: false,
+        scales: { x: { type: "linear", ticks: { callback: (v) => fmtTime(v).replace(/:\d\d$/, ""), maxTicksLimit: 8 } }, y: { suggestedMin: 50, suggestedMax: 140 } },
+        plugins: { tooltip: { callbacks: { title: (items) => fmtTime(items[0].parsed.x) } } },
+      },
+    });
+    $("bpmChartNote").textContent = bpm.length ? `${bpm.length} דגימות` :
+      "אין דגימות דופק בטווח הזה. הרובוט שומר דגימה כל 6 שניות כשהאצבע על החיישן.";
+
+    const days = {};
+    logs.forEach((l) => {
+      const d = fmtDay(l.ts);
+      days[d] ??= { stress: 0, relax: 0, voice: 0, emerg: 0, t: l.ts };
+      if (l.event === "HR_CALM_TRIGGER" || l.event === "HR_EMERGENCY") days[d].stress++;
+      if (RELAX_EVENTS.includes(l.event)) days[d].relax++;
+      if (l.event === "VOICE_REPLY") days[d].voice++;
+      if (EMERGENCY_EVENTS.includes(l.event)) days[d].emerg++;
+    });
+    const dayKeys = Object.keys(days).sort((a, b) => days[a].t - days[b].t);
+    makeChart("dailyChart", {
+      type: "bar",
+      data: { labels: dayKeys, datasets: [
+        { label: "אירועי סטרס", data: dayKeys.map((d) => days[d].stress), backgroundColor: "#d97706" },
+        { label: "תרגילי הרגעה", data: dayKeys.map((d) => days[d].relax), backgroundColor: "#2563eb" },
+        { label: "שיחות", data: dayKeys.map((d) => days[d].voice), backgroundColor: "#ca8a04" },
+        { label: "חירום", data: dayKeys.map((d) => days[d].emerg), backgroundColor: "#dc2626" },
+      ]},
+      options: { animation: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+    });
+
+    const dist = { calm: 0, elevated: 0, extreme: 0 };
+    bpm.forEach((b) => dist[stressOf(b.bpm).key]++);
+    makeChart("stressPie", {
+      type: "doughnut",
+      data: { labels: ["רגוע", "סטרס מוגבר", "סטרס קיצוני"], datasets: [{ data: [dist.calm, dist.elevated, dist.extreme], backgroundColor: ["#16a34a", "#d97706", "#dc2626"], borderWidth: 0 }] },
+      options: { animation: false },
+    });
+
+    const sessions = relaxSessions(logs).reverse();
+    $("sessionsBody").innerHTML = sessions.length ? sessions.map((s) => {
+      const diff = s.startBpm && s.afterBpm ? s.afterBpm - s.startBpm : null;
+      return `<tr>
+        <td class="small">${fmtTime(s.ts)}</td>
+        <td><span class="badge ${badgeClass(s.event)}">${esc(evName(s.event))}</span></td>
+        <td>${s.startBpm ?? "—"}</td>
+        <td>${s.afterBpm ?? "—"}</td>
+        <td style="color:${diff == null ? "inherit" : diff <= 0 ? "#4ade80" : "#f87171"}">${diff == null ? "—" : (diff > 0 ? "+" : "") + diff}</td>
+      </tr>`;
+    }).join("") : '<tr><td colspan="5">אין תרגילי הרגעה בטווח הזה.</td></tr>';
+  }
+
+  function exportCsv() {
+    const rows = [["type", "time", "event", "detail", "bpm"]];
+    state.bpm.filter((b) => inRange(b.ts)).forEach((b) => rows.push(["bpm", new Date(b.ts).toISOString(), b.state || "", "", b.bpm]));
+    state.logs.filter((l) => l.ts && inRange(l.ts)).forEach((l) => rows.push(["event", new Date(l.ts).toISOString(), l.event, l.detail || "", l.bpm ?? ""]));
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+    a.download = `robot-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
+  function renderAlerts() {
+    const list = alertEvents().slice().reverse();
+    $("alertsList").innerHTML = list.length ? list.map((l) => {
+      const warn = WARN_EVENTS.includes(l.event);
+      return `<div class="alert-item ${warn ? "warn" : ""} ${l.ack ? "acked" : ""}">
+        <div style="font-size:26px">${warn ? "⚠️" : "🚨"}</div>
+        <div style="flex:1">
+          <div><b>${esc(evName(l.event))}</b> — ${esc(l.detail)}</div>
+          <div class="small">${l.ts ? fmtTime(l.ts) : "זמן לא ידוע"}${l.bpm > 0 ? ` • דופק ${l.bpm}` : ""}
+            ${l.ack ? ` • טופל${l.ack_by ? " ע\"י " + esc(l.ack_by) : ""} ${l.ack_ts ? fmtTime(l.ack_ts) : ""}` : ""}</div>
+        </div>
+        ${l.ack ? "" : `<button class="btn-happy btn-sm" onclick="ackAlert('${esc(l.key)}')">סמן כטופל</button>`}
+      </div>`;
+    }).join("") : '<div class="small">אין התראות. 🎉</div>';
+  }
+
+  function kvHtml(pairs) {
+    return pairs.map(([k, v]) => `<div>${esc(k)}</div><div>${v}</div>`).join("");
+  }
+  const yesNo = (b, good = true) => `<span class="badge ${b === good ? "b-HAPPY" : "b-EMERGENCY"}">${b ? "כן" : "לא"}</span>`;
+
+  function renderSetup() {
+    const d = state.diagnostics;
+    $("setupSsid").textContent = d?.wifi_ssid || "—";
+    $("setupRssi").textContent = d?.wifi_rssi ? `${d.wifi_rssi} dBm ${d.wifi_rssi > -60 ? "(טובה)" : d.wifi_rssi > -75 ? "(בינונית)" : "(חלשה)"}` : "—";
+    $("setupIp").textContent = d?.ip || "—";
+  }
+
+  function renderDiag() {
+    const d = state.diagnostics;
+    if (d) {
+      $("diagKv").innerHTML = kvHtml([
+        ["עדכון אחרון", d.ts ? fmtTime(d.ts) : "—"],
+        ["חיישן דופק מחובר", yesNo(!!d.hr_ready)],
+        ["אצבע על החיישן", d.finger ? "כן" : "לא"],
+        ["ערך IR גולמי", `<code>${d.ir ?? "—"}</code> (סף: ${d.calibration?.ir_threshold ?? "—"})`],
+        ["דופק ממוצע", d.avg_bpm || "—"],
+        ["פעימות בחלון", d.beats ?? "—"],
+        ["כפתור לחוץ", d.button ? "כן" : "לא"],
+        ["רדאר נוכחות פעיל", yesNo(!!d.radar_ready)],
+        ["מרחק אחרון מהרדאר", d.radar_dist_cm > 0 ? `${d.radar_dist_cm} cm` : "—"],
+        ["מצב רובוט", esc(STATE_NAMES[d.state] || d.state)],
+        ["התראת חירום אוטומטית מדופק", d.calibration?.hr_emergency_enabled ? "פעילה" : "כבויה"],
+        ["כיול פעיל", d.calibration ? `הרגעה ${d.calibration.calm_trigger_bpm} • חירום ${d.calibration.emergency_bpm} • המתנה ${d.calibration.cooldown_s}s` : "—"],
+      ]);
+      const m = d.modules || {};
+      $("sysKv").innerHTML = kvHtml([
+        ["Wi-Fi", `${esc(d.wifi_ssid || "—")} (${d.wifi_rssi ?? "—"} dBm)`],
+        ["IP", `<code>${esc(d.ip || "—")}</code>`],
+        ["זמן פעולה", d.uptime_ms ? formatUptime(d.uptime_ms) : "—"],
+        ["זיכרון פנוי (Heap)", d.free_heap ? `${(d.free_heap / 1024).toFixed(0)} KB` : "—"],
+        ["PSRAM פנוי", d.free_psram ? `${(d.free_psram / 1024).toFixed(0)} KB` : "—"],
+        ["מצב אבחון", d.diag_mode ? "פעיל (כל 3 שניות)" : "כבוי (כל 15 שניות)"],
+        ["מודולים פעילים", Object.entries(m).filter(([, v]) => v).map(([k]) => k).join(", ") || "—"],
+        ["שגיאה אחרונה", d.last_error ? `<span class="badge b-ERROR">${esc(d.last_error)}</span>` : "אין"],
+      ]);
+    }
+
+    const thr = d?.calibration?.ir_threshold ?? state.config.ir_threshold;
+    const ir = state.irSamples;
+    makeChart("irChart", {
+      type: "line",
+      data: { datasets: [
+        { label: "IR", data: ir.map((s) => ({ x: s.ts, y: s.ir })), borderColor: "#a78bfa", pointRadius: 2, tension: 0.2 },
+        { label: "סף אצבע", data: ir.length ? [{ x: ir[0].ts, y: thr }, { x: ir.at(-1).ts, y: thr }] : [], borderColor: "#d97706", borderDash: [6, 4], pointRadius: 0 },
+      ]},
+      options: { animation: false, parsing: false, scales: { x: { type: "linear", ticks: { callback: (v) => new Date(v).toLocaleTimeString("he-IL"), maxTicksLimit: 6 } }, y: { beginAtZero: true } } },
+    });
+
+    const errs = state.logs.filter((l) => isError(l.event)).reverse();
+    $("errorsBody").innerHTML = errs.length ? errs.map((l) => `
+      <tr><td class="small">${fmtTime(l.ts)}</td><td><span class="badge b-ERROR">${esc(l.event)}</span></td>
+      <td>${esc(l.detail)}</td><td>${l.uptime_ms ? (l.uptime_ms / 1000).toFixed(1) : "—"}</td></tr>`).join("")
+      : '<tr><td colspan="4">אין שגיאות מתועדות.</td></tr>';
+
+    const f = $("logFilter").value.trim().toLowerCase();
+    const raw = state.logs.filter((l) => !f || JSON.stringify(l).toLowerCase().includes(f)).slice(-200).reverse();
+    $("rawLogsBody").innerHTML = raw.map((l) => `
+      <tr><td class="small" dir="ltr">${esc(l.key)}</td><td class="small">${fmtTime(l.ts)}</td>
+      <td><span class="badge ${badgeClass(l.event)}">${esc(l.event)}</span></td><td>${esc(l.detail)}</td>
+      <td>${l.bpm ?? ""}</td><td>${l.uptime_ms ? (l.uptime_ms / 1000).toFixed(1) : "—"}</td></tr>`).join("");
+  }
+
+  function formatUptime(ms) {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return `${h}h ${m}m ${s % 60}s`;
+  }
+
+  setRole(role);
+  loadConfig(false);
+  refreshLive();
+  setInterval(refreshLive, 2000);
+  setInterval(() => { if (currentTab === "history") loadBpmHistory().then(renderHistory); }, 15000);
+  setInterval(() => loadConfig(false), 30000);
+</script>
+</body>
+</html>
